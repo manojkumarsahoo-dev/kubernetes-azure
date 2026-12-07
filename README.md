@@ -47,6 +47,19 @@ application-routing Gateway API implementation (both mean migrating the Ingress 
 
 ## Deployment workflow
 
+**Run order at a glance**
+
+| Step | Where | What |
+|---|---|---|
+| 1-3 | Azure + GitHub website | Check sandbox, get the identity, add GitHub secrets and variables |
+| 4 | GitHub Actions | Run **infra Terraform (AKS)** (plan, then approve apply) |
+| 5 | Cloud Shell | Connect to AKS, save `ACR_NAME` as a GitHub variable |
+| 6-7 | Cloud Shell | Install Traefik and ArgoCD |
+| 8 | Cloud Shell | **Two commands:** `create-backend-secret.sh`, then `init-db.sh`, then restart the backend |
+| 9 | GitHub Actions | Run **CI/CD for app (Azure ACR)** to build and push the images |
+| 10 | Cloud Shell | `git pull`, then `kubectl apply` the ArgoCD apps |
+| 11-12 | Cloud Shell | Monitoring (optional), open the site |
+
 ### 1. Check Azure sandbox prerequisites
 
 The sandbox blocks role-definition/role-assignment changes and does not support Microsoft Entra ID administration.
@@ -91,8 +104,9 @@ az account show
   portal first, then rerun the workflow with that account name. Do not try to create `rg-tfstate`.
 - Create a GitHub **environment** named `production` (optionally add yourself as a required reviewer for an
   approval gate).
-- Edit `.github/workflows/infra-aks.yml` and set `TFSTATE_STORAGE_ACCOUNT` to a **globally unique** name
-  (3-24 lowercase letters/digits).
+- You do **not** need to edit `infra-aks.yml`: it reads `AZURE_RESOURCE_GROUP`, `AZURE_LOCATION` and
+  `TFSTATE_STORAGE_ACCOUNT` from the Actions variables above and only falls back to built-in defaults
+  (`manojtfstate001`) when a variable is missing. Set the variables so your own values are used.
 
 ### 4. Create the infrastructure
 
@@ -123,21 +137,23 @@ terraform apply
 
 ### 5. Connect to the cluster and finish GitHub setup
 
+Run this in Azure Cloud Shell (or any shell where you are logged in with `az`). It does not need Terraform state:
+
 ```bash
 RG="<your-existing-sandbox-resource-group>"
-AKS_NAME=$(terraform -chdir=AKS-Terraform output -raw aks_cluster_name)
-ACR_NAME=$(terraform -chdir=AKS-Terraform output -raw acr_name)
-az aks get-credentials --resource-group "$RG" --name "$AKS_NAME"
-kubectl get nodes
+AKS_NAME=$(az aks list -g "$RG" --query "[0].name" -o tsv)
+ACR_NAME=$(az acr list -g "$RG" --query "[0].name" -o tsv)
+az aks get-credentials --resource-group "$RG" --name "$AKS_NAME" --overwrite-existing
+kubectl get nodes                       # both nodes should be Ready
 
-# Create a GitHub repository VARIABLE named ACR_NAME with the value printed below.
-echo "$ACR_NAME"
-
-# Save this ACR name as the GitHub Actions variable ACR_NAME.
-# The infra workflow configures the AKS imagePullSecret automatically.
-# The build workflow uses the ACR admin credentials enabled by Terraform to push images,
-# avoiding the need to create an AcrPush role assignment in the restricted sandbox.
+echo "$ACR_NAME"                        # copy this value
 ```
+
+Then in GitHub: **Settings → Secrets and variables → Actions → Variables → New repository variable**,
+name `ACR_NAME`, value = the ACR name printed above.
+
+The infra workflow already created the `microservices` namespace and the ACR `imagePullSecret`, and the build
+workflow pushes images with the ACR admin credentials, so no role assignment is needed in the sandbox.
 
 **Using Azure Cloud Shell instead of your laptop?** Cloud Shell is ephemeral, so nothing persists between
 sessions. Each time you open a new one, reconnect to the cluster and re-clone the repo (there is no local
@@ -180,13 +196,27 @@ kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.pas
 
 ### 8. Create the backend Secret and initialise the database
 
+Run both commands in **Azure Cloud Shell, from the root of the cloned repo** (`cd kuberenetes-azure`), after
+`az aks get-credentials` (step 5). Run them in this order: the Secret first, then the database.
+
+**Command 1: create `backend-secret`**
+
 ```bash
 RESOURCE_GROUP='<your-existing-sandbox-resource-group>' \
 DB_PASSWORD='<same as MYSQL_ADMIN_PASSWORD>' \
 MAIL_USERNAME='<your gmail address>' MAIL_PASSWORD='<your gmail app password>' \
-  ./scripts/create-backend-secret.sh
+  bash scripts/create-backend-secret.sh
+```
 
-./scripts/init-db.sh      # runs backend/test.sql inside the cluster (it DROPs and recreates the tables)
+**Command 2: load the tables into MySQL**
+
+```bash
+bash scripts/init-db.sh      # runs backend/test.sql inside the cluster (it DROPs and recreates the tables)
+```
+
+Then restart the backend so it picks up the Secret:
+
+```bash
 kubectl rollout restart deployment backend-deployment -n microservices
 ```
 
@@ -209,6 +239,8 @@ Run the **CI/CD for app (Azure ACR)** workflow. It builds all 19 images, pushes 
 new image tags back to `main`.
 
 ### 10. Deploy with ArgoCD
+
+Run in Cloud Shell, from the repo root:
 
 ```bash
 git pull                                  # get the commit containing the real image tags
