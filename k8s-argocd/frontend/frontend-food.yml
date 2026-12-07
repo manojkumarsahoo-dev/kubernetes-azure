@@ -6,7 +6,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/manojkumarsahoo-dev/kuberenetes-azure.git
+    repoURL: https://github.com/manojkumarsahoo-dev/kubernetes-azure.git
     path: frontend/food
     targetRevision: main
   destination:

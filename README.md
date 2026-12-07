@@ -163,8 +163,8 @@ Terraform state there, so use the default cluster name directly):
 az aks get-credentials -g <your-existing-sandbox-resource-group> -n aks-veeraops-shop --overwrite-existing
 kubectl get nodes                          # both nodes should be Ready
 
-git clone https://github.com/<your-github-user>/kuberenetes-azure.git
-cd kuberenetes-azure
+git clone https://github.com/<your-github-user>/kubernetes-azure.git
+cd kubernetes-azure
 git log --oneline -3                       # confirm you have the commit with the real image tags
 ```
 
@@ -196,7 +196,7 @@ kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.pas
 
 ### 8. Create the backend Secret and initialise the database
 
-Run both commands in **Azure Cloud Shell, from the root of the cloned repo** (`cd kuberenetes-azure`), after
+Run both commands in **Azure Cloud Shell, from the root of the cloned repo** (`cd kubernetes-azure`), after
 `az aks get-credentials` (step 5). Run them in this order: the Secret first, then the database.
 
 **Command 1: create `backend-secret`**
