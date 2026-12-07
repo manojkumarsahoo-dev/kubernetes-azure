@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
       - name: googlemusic
-        image: veeraopsshop3rf6h.azurecr.io/shopping-site-googlemusic:23e4fed2d5f64a6a95bdef72385c0c437c613ab6
+        image: veeraopsshopd0x8h.azurecr.io/shopping-site-googlemusic:934465beb740163d2756e71cd4bb6bee4aaa2080
         ports:
         - containerPort: 80
 ---
