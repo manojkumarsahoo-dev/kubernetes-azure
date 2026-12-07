@@ -15,7 +15,7 @@ env:
   TFSTATE_LOCATION: ${{ vars.AZURE_LOCATION || 'westus2' }}
   # Azure resource locations are independent of the existing resource group's metadata location.
   TF_VAR_location: ${{ vars.AZURE_LOCATION || 'westus2' }}
-  TFSTATE_RG: ${{ vars.AZURE_RESOURCE_GROUP || '1-dcd63a99-playground-sandbox' }}
+  TFSTATE_RG: ${{ vars.AZURE_RESOURCE_GROUP || '1-a7edbc8d-playground-sandbox' }}
   TFSTATE_STORAGE_ACCOUNT: ${{ vars.TFSTATE_STORAGE_ACCOUNT || 'manojtfstate001' }}
   TFSTATE_CONTAINER: tfstate
   TFSTATE_KEY: veeraops-shop.tfstate
