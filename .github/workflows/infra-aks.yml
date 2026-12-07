@@ -24,7 +24,7 @@ env:
   # Override with the Actions variable AKS_NODE_VM_SIZE if this size is rejected.
   TF_VAR_node_vm_size: ${{ vars.AKS_NODE_VM_SIZE || 'Standard_D2s_v3' }}
 
-  TF_VAR_resource_group_name: ${{ vars.AZURE_RESOURCE_GROUP || '1-dcd63a99-playground-sandbox' }}
+  TF_VAR_resource_group_name: ${{ vars.AZURE_RESOURCE_GROUP || '1-a7edbc8d-playground-sandbox' }}
 
   # Azure provider / backend authentication with a service principal secret
   ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
